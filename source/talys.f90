@@ -1,16 +1,16 @@
 program talys
 !
 !-----------------------------------------------------------------------------------------------------------------------------------
-! Purpose   : Main program
+! Purpose   : Simulation of nuclear reactions
 !
 ! Author    : Arjan Koning, Stephane Hilaire and Stephane Goriely
 !
 ! 2023-12-30: Original code
-! 2025-02-21: Current revision
+! 2025-12-18: Current revision
 !-----------------------------------------------------------------------------------------------------------------------------------
 !
 !   |-------------------------------------------------------|
-!   |                 TALYS-2.1                             |
+!   |                 TALYS-2.2                             |
 !   |                 Arjan Koning                          |
 !   |                 Stephane Hilaire                      |
 !   |                 Stephane Goriely                      |

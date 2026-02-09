@@ -6,7 +6,7 @@ module A0_talys_mod
 ! Author    : Arjan Koning
 !
 ! 2023-12-30: Original code
-! 2025-02-21: Current version
+! 2025-12-18: Current version
 !-----------------------------------------------------------------------------------------------------------------------------------
 !
 !-----------------------------------------------------------------------------------------------------------------------------------
@@ -48,14 +48,14 @@ module A0_talys_mod
   integer, parameter :: numlev2=200                          ! maximum number of levels
   integer, parameter :: numrotcc=4                           ! number of rotational deformation parameters
   integer, parameter :: numgamqrpa=300                       ! number of energies for QRPA strength function
-  integer, parameter :: numTqrpa=11                          ! number of temperatures for QRPA strength functions
+  integer, parameter :: numTqrpa=31                          ! number of temperatures for QRPA strength functions
   integer, parameter :: numomp=500                           ! maximum number of lines in optical model file
   integer, parameter :: numompadj=13                         ! number of adjustable ranges for OMP
   integer, parameter :: numjlm=200                           ! maximum number of radial points
   integer, parameter :: numrot=700                           ! number of rotational states
   integer, parameter :: nummatchT=4000                       ! maximum number of energy points for T matching
   integer, parameter :: numdens=60                           ! number of energy points for tabulated level densities
-  integer, parameter :: numdensracap=200                     ! number of energy points for tabulated level densities for direct cap.
+  integer, parameter :: numdensracap=200                     ! number of energy points for tabulated level densities for dir. cap.
   integer, parameter :: numen=260                            ! maximum number of outgoing energies
   integer, parameter :: numang=90                            ! maximum number of angles
   integer, parameter :: numangcont=36                        ! maximum number of angles for continuum
@@ -185,6 +185,7 @@ module A0_talys_mod
 !
   character(len=10)  :: date     ! date
   character(len=132) :: bestpath ! alternative directory for best values
+  character(len=132) :: bestfile ! file with best parameters
   character(len=132) :: nulldev  ! null device
   character(len=132) :: path     ! directory containing files to be read
 !
@@ -234,6 +235,7 @@ module A0_talys_mod
   logical                                         :: flagrecoilav  ! flag for average velocity in recoil calculation
   logical                                         :: flagrel       ! flag for relativistic kinematics
   logical                                         :: flagrpevap    ! flag for eva. of residual products at high incident energies
+  logical                                         :: flaglegacy    ! flag to run legacy models
   character(len=132)                              :: ompenergyfile ! file with energies for OMP calculation (ENDF files only)
 !
 !-----------------------------------------------------------------------------------------------------------------------------------
@@ -329,6 +331,7 @@ module A0_talys_mod
   character(len=132), dimension(0:numZ,0:numN)   :: densfile          ! tabulated level density file
   logical                                        :: filedensity       ! flag for level densities on separate files
   logical                                        :: flagasys          ! flag for all level density parameters a from systematics
+  logical                                        :: flagldglobal      ! flag for global level density model
   logical, dimension(0:numZ, 0:numN)             :: flagcol           ! flag for collective enhancement of level density
   logical                                        :: flagcolall        ! flag for collective enhancement of level density
   logical                                        :: flagcolldamp      ! flag for damp of coll eff in effec lev dens (no expl col en)
@@ -357,6 +360,7 @@ module A0_talys_mod
   real(sgl), dimension(0:numZ,0:numN,0:numbar)   :: ctable            ! constant to adjust tabulated level densities
   real(sgl), dimension(0:numZ,0:numN,0:numbar)   :: ctableadjust      ! adjustable correction to adjust tabulated level densities
   real(sgl), dimension(0:numZ,0:numN)            :: D0                ! s-wave resonance spacing in eV
+  real(sgl), dimension(0:numZ,0:numN)            :: D1r               ! p-wave resonance spacing in eV
   real(sgl), dimension(0:numZ,0:numN,0:numbar)   :: deltaW            ! shell correction in nuclear mass
   real(sgl), dimension(0:numZ,0:numN,0:numbar)   :: E0                ! particle constant of temperature formula
   real(sgl), dimension(0:numZ,0:numN,0:numbar)   :: E0adjust          ! adjustable factor for E0
@@ -395,6 +399,7 @@ module A0_talys_mod
   logical                                                 :: flaggnorm      ! flag to normalize PSF to average radiative width
   logical                                                 :: flagupbend     ! flag for low-energy upbend of photon strength function
   logical                                                 :: flagpsfglobal  ! flag for global photon strength functions only
+  logical                                                 :: flagglobalwtable ! flag for global average wtable value instead of 1.
   integer                                                 :: gammax         ! number of l-values for gamma multipolarity
   integer                                                 :: ldmodelracap   ! level density model for direct radiative capture
   integer                                                 :: strength       ! E1 strength function model
@@ -429,6 +434,7 @@ module A0_talys_mod
   real(sgl), dimension(0:numZ,0:numN,0:1,numgam,3)        :: upbendadjust   ! properties of the low-energy upbend of given multipola
   real(sgl), dimension(0:numZ,0:numN,0:1,numgam)          :: wtable         ! constant to adjust tabulated strength functions
   real(sgl), dimension(0:numZ,0:numN,0:1,numgam)          :: wtableadjust   ! adjustable correction to adjust tabulated strength fun
+  real(sgl)                                               :: levinger       ! Levinger parameter for quasi-deuteron
 !
 !-----------------------------------------------------------------------------------------------------------------------------------
 ! Variables to set OMP parameters
@@ -461,6 +467,7 @@ module A0_talys_mod
   integer, dimension(0:numpar, numompadj)                   :: ompadjustN    ! number of energy ranges for local OMP adjustment
   integer                                                   :: pruittset     ! random set for Pruitt et al OMP
   integer                                                   :: radialmodel   ! model for radial matter densities (JLM OMP only)
+  integer                                                   :: Npot          ! number of OMP radial points
   real(sgl)                                                 :: adepthcor     ! adjustable parameter for depth of DF alpha potential
   real(sgl)                                                 :: aradialcor    ! adjustable parameter for shape of DF alpha potential
   real(sgl), dimension(0:numpar)                            :: avadjust      ! adjustable factor for OMP (default 1.)
@@ -473,6 +480,7 @@ module A0_talys_mod
   real(sgl), dimension(0:numpar)                            :: d2adjust      ! adjustable factor for OMP (default 1.)
   real(sgl), dimension(0:numpar)                            :: d3adjust      ! adjustable factor for OMP (default 1.)
   real(sgl), dimension(0:numpar)                            :: Ejoin         ! joining energy for high energy OMP
+  real(sgl)                                                 :: ecisstep      ! integration step size for ECIS OMP calculation
   real(sgl)                                                 :: lvadjust      ! adjustable parameter for JLM OMP
   real(sgl)                                                 :: lv1adjust     ! adjustable parameter for JLM OMP
   real(sgl)                                                 :: lvsoadjust    ! adjustable parameter for JLM OMP
@@ -570,6 +578,7 @@ module A0_talys_mod
   logical                                      :: flagfisfeed     ! flag for output of fission per excitation energy bin
   logical                                      :: flagfisout      ! flag for output of fission information
   logical                                      :: flagfispartdamp ! flag for fission partial damping
+  logical                                      :: flagsffactor    ! flag to constrain vfiscor and rmiufiscor by sp. fis. half-life
   logical                                      :: flagfission     ! flag for fission
   logical                                      :: flaghbstate     ! flag for head band states in fission
   logical                                      :: flagoutfy       ! flag for output detailed fission yield calculation
@@ -586,6 +595,9 @@ module A0_talys_mod
   integer                                      :: gefran          ! number of random events for GEF calculation
   real(sgl), dimension(0:numZ,0:numN)          :: betafiscor      ! adjustable factor for fission path width
   real(sgl), dimension(0:numZ,0:numN)          :: betafiscoradjust! adjustable factor for fission path width
+  real(sgl), dimension(0:numZ,0:numN)          :: rmiufiscor      ! adjustable factor for inertia mass along fission path
+  real(sgl), dimension(0:numZ,0:numN)          :: rmiufiscoradjust! adjustable factor for inertia mass along fission path
+  real(sgl), dimension(0:numZ,0:numN)          :: sffactor        ! factor to constrain vfiscor and rmiufiscor by sp. fis. half-life
   real(sgl), dimension(0:numZ,0:numN,numbar)   :: fbaradjust      ! adjustable factor for fission parameters
   real(sgl), dimension(0:numZ,0:numN,numbar)   :: fbarrier        ! height of fission barrier
   real(sgl), dimension(0:numZ,0:numN,numbar)   :: fwidth          ! width of fission barrier
@@ -616,7 +628,6 @@ module A0_talys_mod
   logical                             :: flagpeout    ! flag for output of pre-equilibrium results
   logical                             :: flagsurface  ! flag for surface effects in exciton model
   logical                             :: preeqadjust  ! logical for energy-dependent pre-eq adjustment
-  logical                             :: preeqfirst   ! logical for first preequilibrium output
   integer                             :: breakupmodel ! model for break-up reaction: 1. Kalbach 2. Avrigeanu
   integer                             :: mpreeqmode   ! designator for multiple pre-equilibrium model
   integer                             :: msdbins      ! number of energy points for DWBA calculation for MSD
@@ -692,6 +703,17 @@ module A0_talys_mod
   logical                                 :: filetotal    ! flag for total cross sections on separate file
   logical                                 :: flagbinspec  ! flag for output of emission spectrum per excitation bin
   logical                                 :: flagblock    ! flag to block spectra, angle and gamma files
+  logical                                 :: flagblockddx ! flag to block DDX files
+  logical                                 :: flagblockspectra ! flag to block spectra files
+  logical                                 :: flagblockangle ! flag to block angle files
+  logical                                 :: flagblockbin ! flag to block binary files
+  logical                                 :: flagblockdirect ! flag to block direct reaction files
+  logical                                 :: flagblocklevels ! flag to block discrete level files
+  logical                                 :: flagblockomp ! flag to block optical model files
+  logical                                 :: flagblockpreeq ! flag to block preequilibrium files
+  logical                                 :: flagblockastro ! flag to block astro reaction rate files
+  logical                                 :: flagblockyield ! flag to block isotopic yield files
+  logical                                 :: flagblockZA  ! flag to block residual nuclide files
   logical                                 :: flagcheck    ! flag for output of numerical checks
   logical                                 :: flagcompo    ! flag for output of cross section components
   logical                                 :: flagddx      ! flag for output of double-differential cross sections
@@ -793,6 +815,7 @@ module A0_talys_mod
   real(sgl), dimension(0:numpar)               :: Q           ! Q-value
   real(sgl), dimension(numpar)                 :: Smyers      ! Myers-Swiatecki separation energy
   real(sgl), dimension(numT)                   :: T9          ! Temperature grid in 10**9 K
+  real(sgl), dimension(numT)                   :: ET9         ! Energy for temperature grid in MeV
   real(sgl)                                    :: targetE     ! excitation energy of target
   real(dbl)                                    :: tarmass     ! mass of target nucleus
   real(sgl)                                    :: targetspin  ! spin of target
@@ -865,14 +888,33 @@ module A0_talys_mod
   real(sgl), dimension(0:3,2)                          :: betagr     ! deformation parameter for giant resonance
   real(sgl), dimension(0:3,2)                          :: Egrcoll    ! energy of giant resonance
   real(sgl), dimension(0:3,2)                          :: Ggrcoll    ! width of giant resonance
+  real(sgl)                                            :: GMRadjustE ! adjustable factor for GMR energy
+  real(sgl)                                            :: GQRadjustE ! adjustable factor for GQR energy
+  real(sgl)                                            :: LEORadjustE! adjustable factor for LEOR energy
+  real(sgl)                                            :: HEORadjustE! adjustable factor for HEOR energy
+  real(sgl)                                            :: GMRadjustG ! adjustable factor for GMR width
+  real(sgl)                                            :: GQRadjustG ! adjustable factor for GQR width
+  real(sgl)                                            :: LEORadjustG! adjustable factor for LEOR width
+  real(sgl)                                            :: HEORadjustG! adjustable factor for HEOR width
+  real(sgl)                                            :: GMRadjustD ! adjustable factor for GMR deformation parameter
+  real(sgl)                                            :: GQRadjustD ! adjustable factor for GQR deformation parameter
+  real(sgl)                                            :: LEORadjustD! adjustable factor for LEOR deformation parameter
+  real(sgl)                                            :: HEORadjustD! adjustable factor for HEOR deformation parameter
 !
 !-----------------------------------------------------------------------------------------------------------------------------------
 ! Variables for resonance parameters
 !-----------------------------------------------------------------------------------------------------------------------------------
 !
   integer, dimension(0:numZ,0:numN)            :: Nrr      ! number of resonances
+  real(sgl), dimension(0:numZ,0:numN)          :: S0       ! neutron strength function
+  real(sgl), dimension(0:numZ,0:numN)          :: dS0      ! uncertainty in S0
+  real(sgl), dimension(0:numZ,0:numN)          :: S1       ! neutron strength function
+  real(sgl), dimension(0:numZ,0:numN)          :: dS1      ! uncertainty in S0
   real(sgl), dimension(0:numZ,0:numN)          :: dD0      ! uncertainty in D0
+  real(sgl), dimension(0:numZ,0:numN)          :: dD1r     ! uncertainty in D1
   real(sgl), dimension(0:numZ,0:numN)          :: dgamgam  ! uncertainty in gamgam
+  real(sgl), dimension(0:numZ,0:numN)          :: Rscat    ! potential scattering radius
+  real(sgl), dimension(0:numZ,0:numN)          :: dRscat   ! uncertainty in Rscat
   real(sgl)                                    :: Eavres   ! average resonance energy
   real(sgl), dimension(0:numZ, 0:numN)         :: D0theo   ! mean s-wave resonance spacing
   real(sgl), dimension(0:numZ, 0:numN)         :: D0global ! global mean s-wave resonance spacing
@@ -1084,7 +1126,6 @@ module A0_talys_mod
   real(sgl)                            :: d3disp      ! constant for imaginary potential
   real(sgl)                            :: efer        ! Fermi energy
   real(sgl), dimension(numlev2)        :: Elevel      ! energy of level
-  real(sgl)                            :: hint        ! integration step size h
   real(sgl), dimension(numlev2)        :: Jlevel      ! spin of level
   real(dbl)                            :: projmass    ! mass of projectile
   real(sgl)                            :: prodZ       ! product of charges of projectile and target nucleus
@@ -1147,7 +1188,7 @@ module A0_talys_mod
 ! Variables for WKB
 !-----------------------------------------------------------------------------------------------------------------------------------
 !
-  integer, dimension(0:2*numbar)                          :: iiextr    ! WKB counter
+  integer, dimension(0:2*numbar+1)                        :: iiextr    ! WKB counter
   integer                                                 :: nbeta     ! number of beta values
   integer                                                 :: nbinswkb  ! integration step for WKB calculation
   integer                                                 :: nextr     ! WKB counter
@@ -1158,6 +1199,7 @@ module A0_talys_mod
   real(sgl), dimension(0:numZ, 0:numN, 0:numbins, numbar) :: Twkbtrans ! transmission coefficient of WKB potential
   real(sgl), dimension(0:numZ, 0:numN, 0:numbins)         :: Uwkb      ! energy of WKB potential
   real(sgl), dimension(numbeta)                           :: vfis      ! adjustable factor for fission path height
+  real(sgl), dimension(numbeta)                           :: rmiufis   ! adjustable factor for inertia mass along fission path
   real(sgl), dimension(2*numbar)                          :: Vheight   ! height of WKB potential
   real(sgl), dimension(2*numbar)                          :: Vpos      ! position of WKB potential
   real(sgl), dimension(2*numbar)                          :: Vwidth    ! width of WKB potential
@@ -1199,6 +1241,8 @@ module A0_talys_mod
   integer, dimension(0:numZ, 0:numN)                                 :: nendens     ! number of energies for level density grid
   real(sgl), dimension(0:numdens)                                    :: edens       ! energy grid for tabulated level density
   real(sgl), dimension(0:numZ, 0:numN)                               :: Edensmax    ! maximum energy on level density table
+  real(dbl), dimension(0:numZ,0:numN,0:numdens,-1:1,0:numbar)        :: ldtableT    ! level density temperature from table
+  real(dbl), dimension(0:numZ,0:numN,0:numdens,-1:1,0:numbar)        :: ldtableN    ! level density cumulative levels from table
   real(dbl), dimension(0:numZ,0:numN,0:numdens,0:numJ,-1:1,0:numbar) :: ldtable     ! level density from table
   real(dbl), dimension(0:numZ,0:numN,0:numdens,0:numbar)             :: ldtottable  ! total level density from table
   real(dbl), dimension(0:numZ,0:numN,0:numdens,-1:1,0:numbar)        :: ldtottableP ! total level density per parity from table

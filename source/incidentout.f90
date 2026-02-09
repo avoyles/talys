@@ -45,20 +45,26 @@ subroutine incidentout
   implicit none
   character(len=18) :: reaction   ! reaction
   character(len=132) :: topline    ! topline
-  character(len=13) :: Estr
+  character(len=12) :: Estr
   character(len=15) :: col(5)     ! header
   character(len=15) :: un(5)     ! units
   character(len=80) :: quantity   ! quantity
   integer :: iang              ! running variable for angle
   integer :: l                 ! multipolarity
   integer           :: Ncol        !
+  integer           :: indent
+  integer           :: id2
+  integer           :: id4
   integer           :: Nk
   integer :: type              ! particle type
 !
 ! *********** Total cross sections for incident channel ****************
 !
+  indent = 0
+  id2 = indent + 2
+  id4 = indent + 4
   Estr=''
-  write(Estr,'(es13.6)') Einc
+  write(Estr,'(es12.6)') Einc
   write(*, '(/" Optical model results"/)')
   if (k0 == 1) then
     write(*, '(" Total cross section   :", es11.4, " mb")') xstotinc
@@ -90,11 +96,12 @@ subroutine incidentout
   quantity='transmission coefficients'
   reaction='('//parsym(k0)//',tot)'
   topline=trim(targetnuclide)//trim(reaction)//' '//trim(quantity)//' at '//Estr//' MeV'
-  open (unit=1, file='transm.inc', status='replace')
-  call write_header(topline,source,user,date,oformat)
-  call write_target
-  call write_reaction(reaction,0.D0,0.D0,0,0)
-  call write_real(2,'E-incident [MeV]',Einc)
+  write(*, '(/" Transmission coefficients for incident channel"/)')
+  open (unit=1, file='transmission_inc.out', status='replace')
+  call write_header(indent,topline,source,user,date,oformat)
+  call write_target(indent)
+  call write_reaction(indent,reaction,0.D0,0.D0,0,0)
+  call write_real(id2,'E-incident [MeV]',Einc)
   un=''
   col(1)='L'
   if (k0 /= 3 .and. k0 /= 6) then
@@ -119,7 +126,8 @@ subroutine incidentout
   else
     Nk=lmaxinc + 1
   endif
-  call write_datablock(quantity,Ncol,Nk,col,un)
+  call write_quantity(id2,quantity)
+  call write_datablock(id2,Ncol,Nk,col,un)
 !
 ! 1. Spin 1/2 particles: Neutrons, protons, tritons and Helium-3
 !
@@ -153,7 +161,7 @@ subroutine incidentout
     enddo
   endif
   close (unit = 1)
-  call write_outfile('transm.inc',flagoutall)
+  call write_outfile('transmission_inc.out',flagoutall)
 !
 ! *********** Shape elastic scattering angular distribution ************
 !
@@ -161,22 +169,23 @@ subroutine incidentout
     quantity='shape elastic scattering angular distribution'
     reaction='('//parsym(k0)//',el)'
     topline=trim(targetnuclide)//trim(reaction)//' '//trim(quantity)//' at '//Estr//' MeV'
-    open (unit=1, file='shape.el', status='unknown')
-    call write_header(topline,source,user,date,oformat)
-    call write_target
-    call write_reaction(reaction,0.D0,0.D0,0,0)
-    call write_real(2,'E-incident [MeV]',Einc)
+    open (unit=1, file='shape_el.tot', status='unknown')
+    call write_header(indent,topline,source,user,date,oformat)
+    call write_target(indent)
+    call write_reaction(indent,reaction,0.D0,0.D0,0,0)
+    call write_real(id2,'E-incident [MeV]',Einc)
     col(1)='Angle'
     un(1)='deg'
     col(2)='xs'
     un(2)='mb/sr'
     Ncol = 2
-    call write_datablock(quantity,Ncol,nangle+1,col,un)
+    call write_quantity(id2,quantity)
+    call write_datablock(id2,Ncol,nangle+1,col,un)
     do iang = 0, nangle
       write(1, '(2es16.5)') angle(iang), directad(k0, Ltarget, iang)
     enddo
     close (unit = 1)
-    call write_outfile('shape.el',flagoutall)
+    call write_outfile('shape_el.tot',flagoutall)
   endif
   return
 end subroutine incidentout

@@ -82,14 +82,16 @@ subroutine densityout(Zix, Nix)
   character(len=80) :: quantity   ! quantity
   character(len=200) :: topline   ! topline
   character(len=8)  :: str(-1:1)     ! input line
-  character(len=13) :: ldfile        ! level density file
-  character(len=13) :: ldfileout     ! level density file
-  character(len=12) :: ldstring      ! string for level density file
+  character(len=30) :: ldfile        ! level density file
+  character(len=30) :: ldfileout     ! level density file
   character(len=25) :: model         ! string for level density model
   integer           :: A             ! mass number of target nucleus
   integer           :: i             ! counter
   integer           :: i1(numlev2)
   integer           :: k             ! counter
+  integer           :: indent
+  integer           :: id2
+  integer           :: id4
   integer           :: Nk            ! counter
   integer           :: ibar          ! fission barrier
   integer           :: J             ! spin of level
@@ -118,6 +120,8 @@ subroutine densityout(Zix, Nix)
   real(sgl)         :: x6(numlev2)
   real(sgl)         :: x7(numlev2)
   real(sgl)         :: x8(numlev2)
+  real(sgl)         :: rJ
+  real(sgl)         :: Rd
   real(sgl)         :: ignatyuk      ! function for energy dependent level density parameter a
   real(sgl)         :: Kcoll         ! total collective enhancement
   real(sgl)         :: Krot          ! rotational enhancement factor
@@ -127,7 +131,9 @@ subroutine densityout(Zix, Nix)
   real(sgl)         :: spincut       ! spin cutoff factor
   real(sgl)         :: SS            ! separation energy
   real(sgl)         :: Tnuc          ! nuclear temperature
-  real(dbl)         :: dens          ! total level density
+  real(dbl)         :: dens(0:numJ)  ! level density
+  real(dbl)         :: denstot       ! total level density
+  real(dbl)         :: denstotP      ! total level density per parity
   real(dbl)         :: density       ! level density
   real(dbl)         :: densitytot    ! total level density
   real(dbl)         :: densitytotP   ! total level density per parity
@@ -140,6 +146,9 @@ subroutine densityout(Zix, Nix)
 !
 ! aldmatch   : function to determine effective level density parameter
 !
+  indent = 0
+  id2 = indent + 2
+  id4 = indent + 4
   Z = ZZ(Zix, Nix, 0)
   N = NN(Zix, Nix, 0)
   A = AA(Zix, Nix, 0)
@@ -150,16 +159,15 @@ subroutine densityout(Zix, Nix)
   write(massstring,'(i3)') A
   finalnuclide=trim(nuc(Z))//adjustl(massstring)
   ldmod = ldmodel(Zix, Nix)
-  if (ldmod == 1) model = "Constant temperature     "
-  if (ldmod == 2) model = "Back-shifted Fermi Gas   "
-  if (ldmod == 3) model = "Generalized superfluid   "
-  if (ldmod == 4) model = "Goriely Skyrme           "
-  if (ldmod == 5) model = "Hilaire-Goriely Skyrme   "
-  if (ldmod == 6) model = "Hilaire-Goriely Gogny    "
-  if (ldmod == 7) model = "BSKG3                    "
-  if (ldmod == 8) model = "QRPA                     "
+  if (ldmod == 1) model = "Constant-Temperature     "
+  if (ldmod == 2) model = "Back-shifted-Fermi-Gas   "
+  if (ldmod == 3) model = "Generalized-Superfluid   "
+  if (ldmod == 4) model = "Goriely-Skyrme           "
+  if (ldmod == 5) model = "Hilaire-Goriely-Skyrme   "
+  if (ldmod == 6) model = "Hilaire-Goriely-Gogny    "
+  if (ldmod == 7) model = "BSKG3-Combinatorial      "
   write(*, '(/" Level densities for Z=", i3, " N=", i3, " (",a,") "/)')  Z, N, trim(finalnuclide)
-  write(*, '(" Total level density:"/)') 
+  write(*, '(" Total level density"/)') 
 !
 ! ********************** Total level density ***************************
 !
@@ -170,18 +178,11 @@ subroutine densityout(Zix, Nix)
   do ibar = 0, nfisbar(Zix, Nix)
     NL = Nlow(Zix, Nix, ibar)
     NT = Ntop(Zix, Nix, ibar)
-    ldfile = 'tld000000.gs '
-    if (ibar > 0) write(ldfile(11:13), '("b",i2.2)') ibar
-    write(ldfile(4:9), '(2i3.3)') Z, A
+    ldfile = 'ld000000.gs'
+    if (ibar > 0) write(ldfile(10:12), '("b",i2.2)') ibar
+    write(ldfile(3:8), '(2i3.3)') Z, A
     open (unit = 1, file = ldfile, status = 'replace')
-    if (ibar > 0) then
-      ldstring = ' Barrier    '
-      write(ldstring(10:10), '(i1)') ibar
-    else
-      ldstring = '            '
-    endif
-    quantity='total level density'
-    topline=trim(finalnuclide)//' '//trim(quantity)
+    topline=trim(finalnuclide)//' level density'
     col = ''
     un = ''
     col(1)='E'
@@ -195,45 +196,44 @@ subroutine densityout(Zix, Nix)
     col(6)='a'
     un(6)='MeV^-1'
     col(7)='Sigma'
-    call write_header(topline,source,user,date,oformat)
-    call write_residual(Z,A,finalnuclide)
-    write(1,'("# parameters:")')
-    call write_integer(2,'fission barrier',ibar)
-    call write_integer(2,'ldmodel keyword',ldmod)
-    call write_char(2,'level density model',model)
+    call write_header(indent,topline,source,user,date,oformat)
+    call write_residual(indent,Z,A,finalnuclide)
+    call write_char(id2,'parameters','')
+    call write_integer(id4,'fission barrier',ibar)
+    call write_integer(id4,'ldmodel keyword',ldmod)
+    call write_char(id4,'level density model',model)
     if (ldmod <= 3) then
       if (flagcol(Zix, Nix) .and. .not. ldexist(Zix, Nix, ibar)) then
-        call write_char(2,'collective enhancement','y')
+        call write_char(id4,'collective enhancement','y')
       else
-        call write_char(2,'collective enhancement','n')
+        call write_char(id4,'collective enhancement','n')
       endif
-      call write_real(2,'a(Sn) [MeV^-1]',alev(Zix,Nix))
-      call write_real(2,'asymptotic a [MeV^-1]',alimit(Zix,Nix))
-      call write_real(2,'shell correction [MeV]',deltaW(Zix,Nix,ibar))
-      call write_real(2,'damping gamma',gammald(Zix,Nix))
-      call write_real(2,'pairing energy [MeV]',P)
-      call write_real(2,'adjusted pairing shift [MeV]',Pshift(Zix, Nix, ibar))
-      call write_real(2,'separation energy [MeV]',SS)
-      call write_real(2,'discrete spin cutoff parameter',scutoffdisc(Zix, Nix, ibar))
-      call write_real(2,'spin cutoff parameter(Sn)',spincut(Zix, Nix, ignatyuk(Zix, Nix, SS, ibar), SS, ibar, 0))
+      call write_real(id4,'a(Sn) [MeV^-1]',alev(Zix,Nix))
+      call write_real(id4,'asymptotic a [MeV^-1]',alimit(Zix,Nix))
+      call write_real(id4,'shell correction [MeV]',deltaW(Zix,Nix,ibar))
+      call write_real(id4,'damping gamma',gammald(Zix,Nix))
+      call write_real(id4,'pairing energy [MeV]',P)
+      call write_real(id4,'adjusted pairing shift [MeV]',Pshift(Zix, Nix, ibar))
+      call write_real(id4,'discrete spin cutoff parameter',scutoffdisc(Zix, Nix, ibar))
+      call write_real(id4,'spin cutoff parameter(Sn)',spincut(Zix, Nix, ignatyuk(Zix, Nix, SS, ibar), SS, ibar, 0))
       if (ldmod == 1) then
-        call write_real(2,'matching energy [MeV]',Exmatch(Zix, Nix, ibar))
-        call write_real(2,'temperature [MeV]',T(Zix, Nix, ibar))
-        call write_real(2,'E0 [MeV]',E0(Zix, Nix, ibar))
+        call write_real(id4,'matching energy [MeV]',Exmatch(Zix, Nix, ibar))
+        call write_real(id4,'temperature [MeV]',T(Zix, Nix, ibar))
+        call write_real(id4,'E0 [MeV]',E0(Zix, Nix, ibar))
       endif
       if (flagcol(Zix, Nix) .and. .not. ldexist(Zix, Nix, 1)) then
-        call write_real(2,'beta2',beta2(Zix, Nix, 0))
-        call write_real(2,'Krotconstant',Krotconstant(Zix, Nix, ibar))
-        call write_real(2,'Ufermi',Ufermi(Zix, Nix, ibar))
-        call write_real(2,'cfermi',cfermi(Zix, Nix, ibar))
+        call write_real(id4,'beta2',beta2(Zix, Nix, 0))
+        call write_real(id4,'Krotconstant',Krotconstant(Zix, Nix, ibar))
+        call write_real(id4,'Ufermi',Ufermi(Zix, Nix, ibar))
+        call write_real(id4,'cfermi',cfermi(Zix, Nix, ibar))
       endif
-      if (ibar > 0) call write_real(2,'a-effective [MeV^-1]',aldmatch(Zix, Nix, SS, ibar)) 
+      if (ibar > 0) call write_real(id4,'a-effective [MeV^-1]',aldmatch(Zix, Nix, SS, ibar)) 
       if (ldmod == 3) then
-        call write_real(2,'Delta0',delta0(Zix, Nix))
-        call write_real(2,'critical a [MeV^-1]',aldcrit(Zix, Nix,ibar))
-        call write_real(2,'critical energy [MeV]',Ucrit(Zix, Nix,ibar))
-        call write_real(2,'condensation energy [MeV]',Econd(Zix, Nix,ibar))
-        call write_real(2,'critical temperature [MeV]',Tcrit(Zix, Nix))
+        call write_real(id4,'Delta0',delta0(Zix, Nix))
+        call write_real(id4,'critical a [MeV^-1]',aldcrit(Zix, Nix,ibar))
+        call write_real(id4,'critical energy [MeV]',Ucrit(Zix, Nix,ibar))
+        call write_real(id4,'condensation energy [MeV]',Econd(Zix, Nix,ibar))
+        call write_real(id4,'critical temperature [MeV]',Tcrit(Zix, Nix))
       endif
       Ncol=7
       if (flagcol(Zix, Nix) .and. .not. ldexist(Zix, Nix, ibar)) then
@@ -245,91 +245,91 @@ subroutine densityout(Zix, Nix)
     else
       Ncol=5
     endif
-    call write_double(2,'Rhotot(Sn) [MeV^-1]',densitytot(Zix, Nix, SS, ibar, ldmod))
-    call write_integer(2,'number of excited levels',nlevmax2(Zix,Nix))
-    call write_integer(2,'Nlow',Nlow(Zix, Nix, ibar))
-    call write_integer(2,'Ntop',Ntop(Zix, Nix, ibar))
-    call write_real(2,'ctable',ctable(Zix, Nix, ibar))
-    call write_real(2,'ptable',ptable(Zix, Nix, ibar))
-    write(1,'("# observables:")')
-    call write_real(2,'experimental D0 [eV]',D0(Zix, Nix))
-    call write_real(2,'experimental D0 unc. [eV]',dD0(Zix, Nix))
-    call write_real(2,'global D0 [eV]',D0global(Zix, Nix))
-    call write_real(2,'global D0 unc. [eV]',dD0global(Zix, Nix))
-    call write_real(2,'theoretical D0 [eV]',D0theo(Zix, Nix))
-    call write_real(2,'Chi-2 D0',chi2D0(Zix, Nix))
-    call write_real(2,'C/E D0',CED0(Zix, Nix))
-    call write_real(2,'Frms D0',FrmsD0(Zix, Nix))
-    call write_real(2,'Erms D0',ErmsD0(Zix, Nix))
-    call write_real(2,'C/G D0',CGD0(Zix, Nix))
-    k = 0
-    Eex1 = 0.
-    i1 = 0
-    x1 = 0.
-    x2 = 0.
-    x3 = 0.
-    x4 = 0.
-    x5 = 0.
-    x6 = 0.
-    x7 = 0.
-    x8 = 0.
-    do i = 1, nlevmax2(Zix, Nix)
-      if (edis(Zix, Nix, i) == 0.) cycle
-      Eex = 0.5 * (edis(Zix, Nix, i) + edis(Zix, Nix, i - 1))
-      dEx = edis(Zix, Nix, i) - edis(Zix, Nix, i - 1)
-      dens = densitytot(Zix, Nix, Eex, ibar, ldmod)
-      Eex = edis(Zix, Nix, i)
-      k = k + 1
-      if (ldmod <= 3) then
-        ald = ignatyuk(Zix, Nix, Eex, ibar)
-        if (ldmod == 3 .and. Eex < Ucrit(Zix, Nix, ibar) - P - Pshift(Zix, Nix, ibar)) ald = aldcrit(Zix, Nix, ibar)
-        dens = densitytot(Zix, Nix, Eex, ibar, ldmod)
-        sigma = sqrt(spincut(Zix, Nix, ald, Eex, ibar, 0))
-        x4(k) = ald
-        x5(k) = sigma
-        if (flagcol(Zix, Nix) .and. .not. ldexist(Zix, Nix, ibar)) then
-          call colenhance(Zix, Nix, Eex, ald, ibar, Krot, Kvib, Kcoll)
-          x6(k) = Krot
-          x7(k) = Kvib
-          x8(k) = Kcoll
+    call write_real(id4,'separation energy [MeV]',SS)
+    call write_double(id4,'Rhotot(Sn) [MeV^-1]',densitytot(Zix, Nix, SS, ibar, ldmod))
+    call write_integer(id4,'number of excited levels',nlevmax2(Zix,Nix))
+    call write_integer(id4,'Nlow',Nlow(Zix, Nix, ibar))
+    call write_integer(id4,'Ntop',Ntop(Zix, Nix, ibar))
+    call write_real(id4,'ctable',ctable(Zix, Nix, ibar))
+    call write_real(id4,'ptable',ptable(Zix, Nix, ibar))
+    call write_real(id4,'s2adjust',s2adjust(Zix, Nix, ibar))
+    if (ibar == 0) then
+      call write_real(id4,'experimental D0 [eV]',D0(Zix, Nix))
+      call write_real(id4,'experimental D0 unc. [eV]',dD0(Zix, Nix))
+      call write_real(id4,'global D0 [eV]',D0global(Zix, Nix))
+      call write_real(id4,'global D0 unc. [eV]',dD0global(Zix, Nix))
+      call write_real(id4,'theoretical D0 [eV]',D0theo(Zix, Nix))
+      call write_real(id4,'Chi-2 D0',chi2D0(Zix, Nix))
+      call write_real(id4,'C/E D0',CED0(Zix, Nix))
+      call write_real(id4,'Frms D0',FrmsD0(Zix, Nix))
+      call write_real(id4,'Erms D0',ErmsD0(Zix, Nix))
+      call write_real(id4,'C/G D0',CGD0(Zix, Nix))
+      call write_real(id4,'experimental D1 [eV]',D1r(Zix, Nix))
+      call write_real(id4,'experimental D1 unc. [eV]',dD1r(Zix, Nix))
+      call write_real(id4,'theoretical D1 [eV]',D1theo(Zix, Nix))
+      k = 0
+      Eex1 = 0.
+      i1 = 0
+      x1 = 0.
+      x2 = 0.
+      x3 = 0.
+      x4 = 0.
+      x5 = 0.
+      x6 = 0.
+      x7 = 0.
+      x8 = 0.
+      do i = 1, nlevmax2(Zix, Nix)
+        if (edis(Zix, Nix, i) == 0.) cycle
+        Eex = 0.5 * (edis(Zix, Nix, i) + edis(Zix, Nix, i - 1))
+        dEx = edis(Zix, Nix, i) - edis(Zix, Nix, i - 1)
+        denstot = densitytot(Zix, Nix, Eex, ibar, ldmod)
+        Eex = edis(Zix, Nix, i)
+        k = k + 1
+        if (ldmod <= 3) then
+          ald = ignatyuk(Zix, Nix, Eex, ibar)
+          if (ldmod == 3 .and. Eex < Ucrit(Zix, Nix, ibar) - P - Pshift(Zix, Nix, ibar)) ald = aldcrit(Zix, Nix, ibar)
+          denstot = densitytot(Zix, Nix, Eex, ibar, ldmod)
+          sigma = sqrt(spincut(Zix, Nix, ald, Eex, ibar, 0))
+          x4(k) = ald
+          x5(k) = sigma
+          if (flagcol(Zix, Nix) .and. .not. ldexist(Zix, Nix, ibar)) then
+            call colenhance(Zix, Nix, Eex, ald, ibar, Krot, Kvib, Kcoll)
+            x6(k) = Krot
+            x7(k) = Kvib
+            x8(k) = Kcoll
+          endif
         endif
-      endif
-      Eex1(k) = Eex
-      i1(k) = i
-      x1(k) = Ncum(Zix, Nix, i)
-      x2(k) = dens
-      x3(k) = rhoexp(Zix, Nix, i)
-    enddo
-    denom = real(NT - NL)
-    Nk = k
-    call write_double(2,'Chi-2 per level',chi2lev(Zix, Nix))
-    call write_double(2,'Frms per level',Frmslev(Zix, Nix))
-    call write_double(2,'Erms per level',Ermslev(Zix, Nix))
-    call write_double(2,'average deviation per level',avdevlev(Zix, Nix))
-    call write_datablock(quantity,Ncol,Nk,col,un)
-    do k = 1, Nk
-      if (ldmod <= 3) then
-        if (flagcol(Zix, Nix) .and. .not. ldexist(Zix, Nix, ibar)) then
-          write(1, '(es15.6, i6, 9x, 8es15.6)') Eex1(k), i1(k), x1(k), x2(k), x3(k), x4(k), x5(k), x6(k), x7(k), x8(k)
+        Eex1(k) = Eex
+        i1(k) = i
+        x1(k) = Ncum(Zix, Nix, i)
+        x2(k) = denstot
+        x3(k) = rhoexp(Zix, Nix, i)
+      enddo
+      denom = real(NT - NL)
+      Nk = k
+      call write_double(id4,'Chi-2 per level',chi2lev(Zix, Nix))
+      call write_double(id4,'Frms per level',Frmslev(Zix, Nix))
+      call write_double(id4,'Erms per level',Ermslev(Zix, Nix))
+      call write_double(id4,'average deviation per level',avdevlev(Zix, Nix))
+      quantity='total level density'
+      call write_quantity(id2,quantity)
+      call write_datablock(id2,Ncol,Nk,col,un)
+      do k = 1, Nk
+        if (ldmod <= 3) then
+          if (flagcol(Zix, Nix) .and. .not. ldexist(Zix, Nix, ibar)) then
+            write(1, '(es15.6, i6, 9x, 8es15.6)') Eex1(k), i1(k), x1(k), x2(k), x3(k), x4(k), x5(k), x6(k), x7(k), x8(k)
+          else
+            write(1, '(es15.6, i6, 9x, 5es15.6)') Eex1(k), i1(k), x1(k), x2(k), x3(k), x4(k), x5(k)
+          endif
         else
-          write(1, '(es15.6, i6, 9x, 5es15.6)') Eex1(k), i1(k), x1(k), x2(k), x3(k), x4(k), x5(k)
+          write(1, '(es15.6, i6, 9x, 3es15.6)') Eex1(k), i1(k), x1(k), x2(k), x3(k)
         endif
-      else
-        write(1, '(es15.6, i6, 9x, 3es15.6)') Eex1(k), i1(k), x1(k), x2(k), x3(k)
-      endif
-    enddo
-    close(1)
-    call write_outfile(ldfile,flagoutall)
-  enddo
+      enddo
+    endif
 !
 ! Level densities per parity on separate files
 !
-  write(*, '(/" Level density per spin and parity:"/)') 
-  do ibar = 0, nfisbar(Zix, Nix)
-    ldfile = 'ld000000.gs '
-    if (ibar > 0) write(ldfile(10:12), '("b",i2.2)') ibar
-    write(ldfile(3:8), '(2i3.3)') Z, A
-    open (unit = 1, file = ldfile, status = 'replace')
+    write(*, '(" Level density per spin and parity"/)') 
     quantity='level density'
     col=''
     col(1)='E'
@@ -338,30 +338,26 @@ subroutine densityout(Zix, Nix)
     col(4)='rho_observed'
     col(5)='rho_total'
     do J = 0, numJ
-      col(J+6)='J=     '
-      write(col(J+6)(4:7),'(f4.1)') J+0.5*odd 
+      col(J+6)='rho(J)=     '
+      write(col(J+6)(9:12),'(f4.1)') J+0.5*odd 
     enddo      
     un='MeV^-1'
     un(1)='MeV'
     un(2)='MeV'
     un(3)=''
     Ncol=numJ+6
-    topline=trim(finalnuclide)//' '//trim(quantity)
-    call write_header(topline,source,user,date,oformat)
-    call write_residual(Z,A,finalnuclide)
-    write(1,'("# parameters:")')
-    call write_integer(2,'fission barrier',ibar)
-    call write_integer(2,'ldmodel keyword',ldmod)
-    call write_char(2,'level density model',model)
     str(-1) = 'Negative'
     str(1) = 'Positive'
     do parity = 1, -1, -2
-      write(1,'("# parameters:")')
-      call write_integer(2,'Parity',parity)
-      call write_datablock(quantity,Ncol,nendens(Zix,Nix),col,un)
-      ldfileout = 'nld000000.tab'
-      write(ldfileout(4:9), '(2i3.3)') Z, A
-      open (unit = 2, status = 'unknown', file = ldfileout)
+      call write_quantity(id2,quantity)
+      call write_integer(id4,'Parity',parity)
+      call write_datablock(id2,Ncol,nendens(Zix,Nix),col,un)
+      if (parity == 1) then
+        ldfileout = 'nld000000.tab'
+        write(ldfileout(4:9), '(2i3.3)') Z, A
+        if (ibar > 0) write(ldfileout(14:17), '("_b",i2.2)') ibar
+        open (unit = 2, status = 'replace', file = ldfileout)
+      endif
       write(2, '(20x, 96("*"))')
       write(2, '(20x, "*  Z=", i3, " A=", i3, ": ", a8, "-Parity Spin-dependent Level Density [MeV-1] for ", a2, i3, &
  &      " and ldmodel=", i2, "  *")') Z, A, str(parity), nuc(Z), A, ldmod
@@ -375,62 +371,56 @@ subroutine densityout(Zix, Nix)
       dEx = edens(1)
       do nex = 1, nendens(Zix, Nix)
         Eex = edens(nex)
-        Tnuc = sqrt(Eex / alev(Zix, Nix))
-        if (nex > 1) dEx = Eex - edens(nex - 1)
-        dens = densitytotP(Zix, Nix, Eex, parity, ibar, ldmod)
-        Nc = Nc + dens * dEx
+        denstotP = densitytotP(Zix, Nix, Eex, parity, ibar, ldmod)
+        if (ldmod > 3) then
+          Tnuc = ldtableT(Zix, Nix, nex, parity, ibar)
+          Nc = ldtableN(Zix, Nix, nex, parity, ibar)
+        else
+          Tnuc = sqrt(Eex / alev(Zix, Nix))
+          if (nex > 1) then
+            dEx = Eex - edens(nex - 1)
+          else
+            dEx = Eex
+          endif
+          Nc = Nc + denstotP * dEx
+        endif
         ldtot = 0.
         do J = 0, numJ
-          ldtot = ldtot + (2. * J + 1) * density(Zix, Nix, Eex, real(J + 0.5 * odd), parity, ibar, ldmod)
+          rJ = real(J + 0.5 * odd)
+          dens(J) = density(Zix, Nix, Eex, rJ, parity, ibar, ldmod)
+          ldtot = ldtot + (2. * rJ + 1) * dens(J)
         enddo
-        ldtotP = densitytotP(Zix, Nix, Eex, parity, ibar, ldmod)
-        write(2, '(1x, f6.2, f7.3, 1x, 1p, 33e9.2)') Eex, Tnuc, Nc, ldtotP, ldtot, &
- &        (density(Zix, Nix, Eex, real(J + 0.5 * odd), 1, ibar, ldmod), J = 0, 29)
-        write(1, '(47es15.6)') Eex, Tnuc, Nc, ldtotP, ldtot, &
- &        (density(Zix, Nix, Eex, real(J + 0.5 * odd), 1, ibar, ldmod), J = 0, numJ)
+        write(2, '(1x, f6.2, f7.3, 1x, 33es9.2)') Eex, Tnuc, Nc, denstotP, ldtot, (dens(J), J = 0, 29)
+        write(1, '(47es15.6)') Eex, Tnuc, Nc, denstotP, ldtot, (dens(J), J = 0, numJ)
       enddo
       write(2, * )
     enddo
-    close(1)
-    call write_outfile(ldfile,flagoutall)
-  enddo
-  close(2)
+    close(2)
 !
 ! Spin distribution
 !
-  write(*, '(/" Level density spin distribution:"/)') 
-  do ibar = 0, nfisbar(Zix, Nix)
-    ldfile = 'sd000000.gs '
-    if (ibar > 0) write(ldfile(10:12), '("b",i2.2)') ibar
-    write(ldfile(3:8), '(2i3.3)') Z, A
-    open (unit = 1, file = ldfile, status = 'replace')
-    quantity='level density spin distribution'
+    write(*, '(/" Level density spin distribution"/)') 
+    quantity='spin distribution'
     Ncol = 3
     un=''
     col(1) = 'Spin'
     col(2) = 'R (parity -)'
     col(3) = 'R (parity +)'
     Rdist = 0.
-    topline=trim(finalnuclide)//' '//trim(quantity)
-    call write_header(topline,source,user,date,oformat)
-    call write_residual(Z,A,finalnuclide)
-    write(1,'("# parameters:")')
-    call write_integer(2,'fission barrier',ibar)
-    call write_integer(2,'ldmodel keyword',ldmod)
-    call write_char(2,'level density model',model)
     do parity = -1, 1, 2
       do nex = 1, nendens(Zix, Nix)
         Eex = edens(nex)
         ldtotP = densitytotP(Zix, Nix, Eex, parity, ibar, ldmod)
         do J = 0, numJ
-          Rdist(nex, parity, J) = density(Zix, Nix, Eex, real(J + 0.5 * odd), parity, ibar, ldmod) / ldtotP
+          Rd = density(Zix, Nix, Eex, real(J + 0.5 * odd), parity, ibar, ldmod) / ldtotP
+          if (Rd > 1.e-20) Rdist(nex, parity, J) = Rd
         enddo
       enddo
     enddo
     do nex = 1, nendens(Zix, Nix)
-      write(1,'("# parameters:")')
-      call write_real(2,'Excitation energy [MeV]',edens(nex))
-      call write_datablock(quantity,Ncol,numJ+1,col,un)
+      call write_quantity(id2,quantity)
+      call write_real(id4,'Excitation energy [MeV]',edens(nex))
+      call write_datablock(id2,Ncol,numJ+1,col,un)
       do J = 0, numJ
         write(1, '(6x,f4.1,5x,2es15.6)') real(J + 0.5 * odd),(Rdist(nex, parity, J), parity = -1, 1, 2)
       enddo

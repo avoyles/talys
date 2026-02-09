@@ -228,6 +228,7 @@
     write(51, '("strength       ", i2)') strength
     write(51, '("strengthM1     ", i2)') strengthM1
     write(51, '("xscaptherm     ", es12.5)') xscaptherm(-1)
+    write(51, '("levinger       ", es12.5)') levinger
     write(51, '("## General parameters:")')
     write(51, '("##   pre-equilibrium")')
     write(51, '("M2constant     ", f10.5)') M2constant
@@ -245,6 +246,18 @@
       write(51, '("Cknock        ", a1, f10.5)') parsym(type), Cknock(type)
       write(51, '("Cbreak        ", a1, f10.5)') parsym(type), Cbreak(type)
     enddo
+    write(51, '("GMRadjustE     ", f10.5)') GMRadjustE
+    write(51, '("GMRadjustG     ", f10.5)') GMRadjustG
+    write(51, '("GMRadjustD     ", f10.5)') GMRadjustD
+    write(51, '("GQRadjustE     ", f10.5)') GQRadjustE
+    write(51, '("GQRadjustG     ", f10.5)') GQRadjustG
+    write(51, '("GQRadjustD     ", f10.5)') GQRadjustD
+    write(51, '("LEORadjustE    ", f10.5)') LEORadjustE
+    write(51, '("LEORadjustG    ", f10.5)') LEORadjustG
+    write(51, '("LEORadjustD    ", f10.5)') LEORadjustD
+    write(51, '("HEORadjustE    ", f10.5)') HEORadjustE
+    write(51, '("HEORadjustG    ", f10.5)') HEORadjustG
+    write(51, '("HEORadjustD    ", f10.5)') HEORadjustD
     write(51, '("## General parameters:")')
     write(51, '("##   fission")')
     write(51, '("fismodel       ", i1)') fismodel
@@ -311,7 +324,7 @@
     if (k0 == 1 .and. (parinclude(0) .or. flagcomp) .and. Rprime /= 0.) then
       write(51, '("## General parameters:")')
       write(51, '("##   resonance parameters")')
-      write(51, '("## Z   A     S0        R      xs(therm)    D0", "         a         P        Sn")')
+      write(51, '("## Z   A     S0        R      xs(therm)    D0         a         P        Sn")')
       write(51, '("##", 2i4, 7es10.3)') Ztarget, Atarget, Sstrength(0) * 1.e4, Rprime, xscaptherm(-1), D0theo(0, 0), &
  &      alev(0, 0), pair(0, 0), S(0, 0, 1)
     endif

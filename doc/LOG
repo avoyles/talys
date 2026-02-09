@@ -55,7 +55,7 @@ Added spin distribution to level density output.
 
 - May 2 2024
 
-Solved file opening error in gammapar.f for user-specified PSF files,  
+Solved file opening error in gammapar.f90 for user-specified PSF files,
 found by Vetle Ingeberg.
 
 - May 10 2024
@@ -81,7 +81,7 @@ discovered by Jinrong Liu.
 - June 14 2024
 
 Hope to have solved a problem for low energy (p,gamma) and (alpha,gamma)
-cross sections by buiding in a Fermi function for complex-particle 
+cross sections by building in a Fermi function for complex-particle 
 preequilibrium reaction at low energies. 
 Found by Sotirios Charisopoulos.
 
@@ -132,7 +132,7 @@ strength 12 - Shellmodel-M1
 
 - August 29 2024
 
-Solved an interpolation error in twkbint which led tot NaN for some 
+Solved an interpolation error in twkbint which led to NaN for some 
 fission transmission coefficients
 
 - August 31 2024
@@ -185,7 +185,7 @@ be added to the user input file.
 
 - November 30 2024
 
-Removed a divergence for knock-out reactions in knockout.f. 
+Removed a divergence for knock-out reactions in knockout.f90. 
 When Emax is close to the Coulomb barrier, the denominator of the 
 knock-out formula of Kalbach diverges. This was taken care of by 
 putting a maximum of 1 (dE=1) in the denominator but this is now 
@@ -205,3 +205,147 @@ changed the 'pruitt' keyword for that
 Made the number of discrete levels, 30, the default for all 
 residual nuclides.
 
+- February 8 2025
+
+Changed default for Cbarrier in fissionpar.f90 for different level 
+density models.
+
+- March 7 2025
+
+Made an extra column in the output files for astrophysical reaction 
+rates on the advice of Zain Ul Abideen. The average energy 
+corresponding with the temperature is printed.
+
+- May 24 2025
+
+Finally adopted CODATA 2018 values for fundamental constants and masses.
+
+- June 4 2025
+
+Added fismodel 6, which uses BSKG3 fission paths and fission barrier 
+level densities. Introduced keywords rmiufiscor and rmiufiscoradjust 
+to adjust moment of inertia in fission description. Stephane Goriely 
+changed various subroutines for this e.g. fissionpar.f90, wkb.f90 etc.
+
+- June 7 2025
+
+Optimized strength 11 with the changes given by Stephane Goriely, 
+taking into account temperature interpolation. Subroutines 
+fstrength.f90 and gammapar.f90 were changed for this.
+
+- June 8 2025
+
+Made a spherical OMP the default for deuterons up to alpha particles.
+
+- June 16 2025
+
+On the advice of Jose Benlliure, make the Levinger parameter for 
+quasi-deuteron breakup adjustable with the keyword 'levinger'.
+
+- June 29 2025
+
+Solved a problem found by Alexander Gurbich. For cases with a very high 
+separation energy, e.g. for light nuclides, the answers for a single 
+energy calculation were different from that of a multi energy 
+calculation. The energy in grid.f90 has been adapted to avoid this.
+
+- July 10 2025
+
+Created a keyword 'bestfile' for addition of TALYS keywords from a file.
+
+- August 7 2025
+
+On the advice of Andrew Ratkiewicz, allowed output of PSF's also 
+when 'reaction n'
+
+- August 12 2025
+
+Added keywords GMRadjustE, GQRadjustE, LEORadjustE, HEORadjustE,
+GMRadjustG, GQRadjustG, LEORadjustG, HEORadjustG,
+GMRadjustD, GQRadjustD, LEORadjustD, HEORadjustD,
+for the energy width and deformation parameters for the the GMR, GQR,
+LEOR, HEOR giant resonance for collective excitations in the continuum.
+
+- August 15 2025
+
+Added a keyword 'sffactor' to constrain the rmiufiscor and vfiscor
+parameters for fission.
+
+- September 2 2025
+
+Added tables with level density parameters for different values of 
+the spin distribution in the structure database, and changed 
+densitypar.f90 for this.
+
+- August 30 2025
+
+Introduced a keyword 'legacy' to only include well validated nuclear
+models. At the moment the code stops and gives a warning for various
+PSF and level density models. Putting 'legacy y' will let TALYS run
+like it used to.
+
+- September 9 2025
+
+Used exponential squeezing function to squeeze or widen spin 
+distribution for tabulated level densities. The previous formulation 
+had problems for J = 0
+
+- September 13 2025
+
+Added output of OMP as function of radius, i.e. the full radial form for
+each incident energy, if 'outomp y'.
+Also added keyword 'ecisstep' to manually set the integration step size
+for ECIS. The default is still 0. for phenomenological OMP (i.e. 
+internally calculated by ECIS) and 0.1 for JLM.
+
+- September 23 2025
+
+Added the experimental neutron strength function S0 to the output
+in spr.f90
+
+- October 8 2025
+
+Made several keywords to 'block' various output files into larger files
+to reduce the total number of files. Besides 'block' we now have
+'blockangle', 'blockastro', 'blockbin', 'blockdirect', 'blockddx', 
+'blocklevels', 'blockomp', 'blockpreeq', 'blockspectra', 'blockyield',  
+'blockza'.
+
+- October 10 2025
+
+Made the keyword Cbarrier now applicable to any fission model. 
+This parameter multiplies all fission barriers by the same factor and
+was so far only used for fismodel 3, for subactinide and 
+charged-particle induced fission.
+
+- November 13 2025
+
+Added new PSF model, RQFAMz, which is called with strength 13.
+
+- November 14 2025
+
+Removed ldmodel 8 and strength 11 as they are not yet mature.
+
+- November 16 2025
+
+Added a flag to use only global level density models, ldglobal.
+This already existed for microscopic tables, if you put ctable and
+ptable equal to zero, but for CTM still the adjusted temperature for
+discrete levels was used. With ldglobal y, a fair comparison between
+global level density models is used.
+
+- November 17 2025
+
+Added a flag, globalwtable, to enable or disable a global value for
+wtable. By default, wtable y, and when wtable n a value of wtable 1.
+is taken.
+
+- December 7 2025
+
+Put back strength 9, SMLO model, for PSF as default, seems to be
+better for (gamma,n) cross sections.
+
+- December 14 2025
+
+Updated all experimental thermal cross sections and average 
+resonance parameters from Resonancetables package.

@@ -336,7 +336,6 @@ subroutine strucinitial
   flaggiant = .false.
   flagmulpre = .false.
   flaginvecis = .true.
-  preeqfirst = .true.
   Ethresh = 0.
   Qres = 0.
   flagurrendf = .false.
@@ -435,6 +434,12 @@ subroutine strucinitial
   Dlj = 0.
   gamgamth = 0.
   Nrr = 0
+  S0 = 0.
+  dS0 = 0.
+  S1 = 0.
+  dS1 = 0.
+  Rscat = 0.
+  dRscat = 0.
   swaveth = 0.
   aldcrit = 0.
   Dcrit = 0.
@@ -471,6 +476,8 @@ subroutine strucinitial
   ldexist = .false.
   ldparexist = .false.
   ldtable = 0.
+  ldtableT = 0.
+  ldtableN = 0.
   ldtottable = 0.
   ldtottableP = 0.
   Nlast = 0

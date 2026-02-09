@@ -5,7 +5,7 @@ subroutine binary
 !
 ! Author    : Arjan Koning and Stephane Hilaire
 !
-! 2021-12-30: Original code
+! 2025-07-25: Original code
 !-----------------------------------------------------------------------------------------------------------------------------------
 !
 ! *** Use data from other modules
@@ -142,7 +142,7 @@ subroutine binary
   character(len=18) :: reaction   ! reaction
   character(len=132) :: topline    ! topline
   character(len=21) :: binfile
-  character(len=13) :: Estr
+  character(len=12) :: Estr
   character(len=15) :: col(200) 
   character(len=15) :: un(200)   
   character(len=80) :: quantity   ! quantity
@@ -154,6 +154,9 @@ subroutine binary
   integer   :: Nix         ! neutron number index for residual nucleus
   integer   :: Ncol
   integer   :: Nk
+  integer   :: indent
+  integer   :: id2
+  integer   :: id4
   integer   :: NL          ! last discrete level
   integer   :: odd         ! odd (1) or even (0) nucleus
   integer   :: parity      ! parity
@@ -178,6 +181,9 @@ subroutine binary
 !
 ! No binary reaction for initial excitation energy population.
 !
+  indent = 0
+  id2 = indent + 2
+  id4 = indent + 4
   xselastot = xselasinc
   if (flaginitpop) return
   if (flagomponly .and. .not. flagcomp) return
@@ -374,19 +380,29 @@ subroutine binary
 ! ************ Output of population after binary emission **************
 !
   if (flagpop) then
-    quantity = 'binary cross sections'
+    quantity = 'emission spectrum'
     reaction='('//parsym(k0)//',bin)'
     Estr=''
-    write(Estr,'(es13.6)') Einc
-    binfile = 'binE0000.000.out'
-    write(binfile(5:12), '(f8.3)') Einc
-    write(binfile(5:8), '(i4.4)') int(Einc)
-    topline=trim(targetnuclide)//trim(reaction)//' '//trim(quantity)//' at '//Estr//' MeV'
-    open (unit = 1, file = binfile, status = 'replace')
-    call write_header(topline,source,user,date,oformat)
-    call write_target
-    call write_reaction(reaction,0.D0,0.D0,0,0)
-    call write_real(2,'E-incident [MeV]',Einc)
+    write(Estr,'(es12.6)') Einc
+    if (flagblockbin) then
+      binfile='bin.out'//natstring(iso)
+      if (nin == Ninclow + 1) then
+        open (unit = 1, file = binfile, status = 'unknown')
+      else
+        open (unit = 1, file = binfile, status = 'unknown', position = 'append')
+      endif
+    else
+      binfile = 'binE0000.000.out'
+      write(binfile(5:12), '(f8.3)') Einc
+      write(binfile(5:8), '(i4.4)') int(Einc)
+      open (unit = 1, file = binfile, status = 'replace')
+    endif
+    topline=trim(targetnuclide)//trim(reaction)//' binary '//trim(quantity)//' at '//Estr//' MeV'
+    call write_header(indent,topline,source,user,date,oformat)
+    call write_target(indent)
+    call write_reaction(indent,reaction,0.D0,0.D0,0,0)
+    call write_char(id2,'parameters','')
+    call write_real(id4,'E-incident [MeV]',Einc)
     write(*, '(/" ########## BINARY CHANNELS ###########")')
     write(*, '(/" ++++++++++ BINARY CROSS SECTIONS ++++++++++"/)')
     if (flagfission) write(*, '(" fission  channel", 23x, ":", es12.5)') xsbinary( - 1)
@@ -399,9 +415,8 @@ subroutine binary
  &      xsbinary(type)
     enddo
     if (flagspec) then
-      quantity = 'binary emission spectra'
       write(*, '(/" Binary emission spectra"/)')
-      un = 'mb'
+      un = 'mb/MeV'
       col(1) = 'E-out'
       un(1) = 'MeV'
       do type = 0, 6
@@ -409,7 +424,8 @@ subroutine binary
       enddo
       Ncol = 8
       Nk = eendhigh - ebegin(0) + 1
-      call write_datablock(quantity,Ncol,Nk,col,un)
+      call write_quantity(id2,quantity)
+      call write_datablock(id2,Ncol,Nk,col,un)
       do nen = ebegin(0), eendhigh
         write(1, '(8es15.6)') egrid(nen), (xsbinemis(type, nen), type = 0, 6)
       enddo
@@ -429,7 +445,8 @@ subroutine binary
       Ncol = 5
       Nk = 7
       quantity = 'check of binary emission spectra'
-      call write_datablock(quantity,Ncol,Nk,col,un)
+      call write_quantity(id2,quantity)
+      call write_datablock(id2,Ncol,Nk,col,un)
       do type = 0, 6
         if (parskip(type)) cycle
         write(1, '(3x, a8, 4x, 4es15.6)') parname(type), &
@@ -438,7 +455,7 @@ subroutine binary
     endif
     write(*, '(/" ++++++++++ POPULATION AFTER BINARY EMISSION ++++++++++",/)')
     reaction='('//parsym(k0)//',x)' 
-    quantity='post-binary population'
+    quantity='population'
     do type = 0, 6
       if (parskip(type)) cycle
       Zix = Zindex(0, 0, type)
@@ -449,13 +466,14 @@ subroutine binary
       A = AA(0, 0, type)
       if (xspopnuc(Zix, Nix) == 0.) cycle
       odd = mod(A, 2)
-      call write_char(2,'ejectile',parname(type))
-      call write_double(2,'post-binary population [mb]',xspopnuc(Zix, Nix))
-      call write_real(2,'maximum excitation energy [MeV]',Exmax(Zix, Nix))
+      call write_quantity(id2,quantity)
+      call write_char(id4,'ejectile',parname(type))
+      call write_double(id4,'post-binary population [mb]',xspopnuc(Zix, Nix))
+      call write_real(id4,'maximum excitation energy [MeV]',Exmax(Zix, Nix))
       if (maxex(Zix, Nix) > NL) then
-        call write_integer(2,'number of discrete levels',NL)
-        call write_integer(2,'number of continuum bins',maxex(Zix, Nix) - NL)
-        call write_real(2,'continuum bin size [MeV]',deltaEx(Zix, Nix, maxex(Zix, Nix)))
+        call write_integer(id4,'number of discrete levels',NL)
+        call write_integer(id4,'number of continuum bins',maxex(Zix, Nix) - NL)
+        call write_real(id4,'continuum bin size [MeV]',deltaEx(Zix, Nix, maxex(Zix, Nix)))
       endif
       un = 'mb'
       col(1)='bin'
@@ -470,15 +488,16 @@ subroutine binary
       enddo
       Ncol = 2*(numJ + 1) + 3
       Nk = maxex(Zix, Nix) + 1
-      call write_datablock(quantity,Ncol,Nk,col,un)
+      call write_quantity(id2,quantity)
+      call write_datablock(id2,Ncol,Nk,col,un)
       do nex = 0, maxex(Zix, Nix)
         write(1, '(3x, i6, 6x, 200es15.6)') nex, Ex(Zix, Nix, nex), &
  &        xspopex(Zix, Nix, nex), ((xspop(Zix, Nix, nex, J, parity), parity = - 1, 1, 2), J = 0, numJ)
       enddo
     enddo
+    close (unit = 1)
+    call write_outfile(binfile,flagoutall)
   endif
-  close (unit = 1)
-  call write_outfile(binfile,flagoutall)
 !
 ! Remove compound elastic scattering from population of target state.
 !

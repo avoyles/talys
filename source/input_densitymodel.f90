@@ -21,6 +21,7 @@ subroutine input_densitymodel
 !   col                  ! flag for collective enhancement of level density
 !   colall               ! flag for collective enhancement of level density
 !   filedensity          ! flag for level densities on separate files
+!   flagldglobal         ! flag for global level density model
 !   flagasys             ! flag for all level density parameters a from systematic
 !   flagcol              ! flag for collective enhancement of level density
 !   flagcolall           ! flag for collective enhancement of level density
@@ -81,12 +82,12 @@ subroutine input_densitymodel
 ! ************** Defaults *************
 !
   if (flagmicro) then
-    ldmodelall = 5
+    ldmodelall = 7
   else
     ldmodelall = 1
   endif
-  strength= 8
-  if (k0 <= 1 .and. Atarget > fislim) ldmodelall = 5
+  strength= 9
+  if (k0 <= 1 .and. Atarget > fislim) ldmodelall = 7
   ldmodelCN = 0
   shellmodel = 1
   spincutmodel = 1
@@ -100,10 +101,10 @@ subroutine input_densitymodel
   flagcolldamp = .false.
   ldmodel = 0
   col = 0.
+  flagldglobal = .false.
   flagasys = .false.
   flagctmglob = .false.
   flagdensity = flagbasic
-  filedensity = .false.
   cglobal = 1.e-20
   pglobal = 1.e-20
   Rspincutff = 4.
@@ -172,6 +173,12 @@ subroutine input_densitymodel
       if (ch /= 'y' .and. ch /= 'n') call read_error(line, istat)
       cycle
     endif
+    if (key == 'ldglobal') then
+      if (ch == 'n') flagldglobal = .false.
+      if (ch == 'y') flagldglobal = .true.
+      if (ch /= 'y' .and. ch /= 'n') call read_error(line, istat)
+      cycle
+    endif
     if (key == 'ldmodelcn') then
       read(value, * , iostat = istat) ldmodelCN
       if (istat /= 0) call read_error(line, istat)
@@ -218,12 +225,6 @@ subroutine input_densitymodel
       class = 9
       call getvalues(class, word, Zix, Nix, type, ibar, irad, lval, igr, val, ival, cval, flagassign)
       if (flagassign) Rspincutff = val
-      cycle
-    endif
-    if (key == 'filedensity') then
-      if (ch == 'n') filedensity = .false.
-      if (ch == 'y') filedensity = .true.
-      if (ch /= 'y' .and. ch /= 'n') call read_error(line, istat)
       cycle
     endif
     if (key == 'outdensity') then

@@ -44,7 +44,7 @@ subroutine exciton2out
 ! *** Declaration of local data
 !
   implicit none
-  character(len=15) :: excfile
+  character(len=30) :: excfile
   character(len=18) :: reaction   ! reaction
   character(len=15) :: col(12)    ! header
   character(len=15) :: un(12)    ! units
@@ -60,6 +60,9 @@ subroutine exciton2out
   integer            :: type         ! particle type
   integer            :: Ncol
   integer            :: Nk
+  integer            :: indent
+  integer            :: id2
+  integer            :: id4
   real(sgl)          :: lambdanupi   ! neutron-proton transition rate for n --> n
   real(sgl)          :: lambdanuplus ! neutron transition rate for n --> n+2
   real(sgl)          :: lambdapinu   ! proton-neutron transition rate for n --> n
@@ -67,6 +70,9 @@ subroutine exciton2out
 !
 ! ************************ Exciton model *******************************
 !
+  indent = 0
+  id2 = indent + 2
+  id4 = indent + 4
   write(*, '(/" ++++++++++ TWO-COMPONENT EXCITON MODEL ++++++++++",/)')
 !
 ! 1. Output of matrix element
@@ -76,19 +82,31 @@ subroutine exciton2out
   quantity='two-component exciton model'
   reaction= '('//parsym(k0)//',x)'
   topline=trim(targetnuclide)//trim(reaction)//' '//trim(quantity)
-  excfile = 'exciton.out'
-  open (unit = 1, file = excfile, status = 'replace')
-  call write_header(topline,source,user,date,oformat)
-  call write_target
-  quantity='matrix elements'
-  write(1,'("# parameters:")')
-  call write_real(2,'E-incident [MeV]',Einc)
-  call write_real(2,'E-compound [MeV]',Ecomp)
-  call write_real(2,'Constant for matrix element',M2constant)
-  call write_real(2,'p-p ratio for matrix element',Rpipi)
-  call write_real(2,'n-n ratio for matrix element',Rnunu)
-  call write_real(2,'p-n ratio for matrix element',Rpinu)
-  call write_real(2,'n-p ratio for matrix element',Rnupi)
+  if (flagblockpreeq) then
+    excfile='exciton.out'//natstring(iso)
+    if (nin == Ninclow + 1) then
+      open (unit = 1, file = excfile, status = 'unknown')
+    else
+      open (unit = 1, file = excfile, status = 'unknown', position = 'append')
+    endif
+  else
+    excfile='exciton0000.000.out'//natstring(iso)
+    write(excfile(8:15), '(f8.3)') Einc
+    write(excfile(8:11), '(i4.4)') int(Einc)
+    open (unit = 1, file = excfile, status = 'replace')
+  endif
+  call write_header(indent,topline,source,user,date,oformat)
+  call write_target(indent)
+  quantity='matrix element'
+  call write_char(indent,'parameters','')
+  call write_real(id2,'E-incident [MeV]',Einc)
+  call write_real(id2,'E-compound [MeV]',Ecomp)
+  call write_real(id2,'Surface effective well depth [MeV]',Esurf)
+  call write_real(id2,'Constant for matrix element',M2constant)
+  call write_real(id2,'p-p ratio for matrix element',Rpipi)
+  call write_real(id2,'n-n ratio for matrix element',Rnunu)
+  call write_real(id2,'p-n ratio for matrix element',Rpinu)
+  call write_real(id2,'n-p ratio for matrix element',Rnupi)
   un = ''
   col(1) = 'p(p)'
   col(2) = 'h(p)'
@@ -108,7 +126,8 @@ subroutine exciton2out
       enddo
     enddo
   enddo
-  call write_datablock(quantity,Ncol,Nk,col,un)
+  call write_quantity(id2,quantity)
+  call write_datablock(id2,Ncol,Nk,col,un)
   do p = p0, maxpar
     do ppi = ppi0, maxpar
       hpi = ppi - ppi0
@@ -126,7 +145,7 @@ subroutine exciton2out
 !
 ! 2. Output of emission rates or escape widths
 !
-  quantity='emission rates'
+  quantity='emission rate'
   do type = 0,6
     col(5 + type) = parname(type)
     un(5+type) = 'sec^-1'
@@ -134,7 +153,8 @@ subroutine exciton2out
   col(12) = 'Total'
   un(12) = 'sec^-1'
   Ncol = 12
-  call write_datablock(quantity,Ncol,Nk,col,un)
+  call write_quantity(id2,quantity)
+  call write_datablock(id2,Ncol,Nk,col,un)
   do p = p0, maxpar
     do ppi = ppi0, maxpar
       hpi = ppi - ppi0
@@ -147,13 +167,14 @@ subroutine exciton2out
       enddo
     enddo
   enddo
-  quantity='escape widths'
+  quantity='escape width'
   do type = 0,6
     un(5+type) = 'MeV'
   enddo
   col(12) = 'Total'
   un(12) = 'MeV'
-  call write_datablock(quantity,Ncol,Nk,col,un)
+  call write_quantity(id2,quantity)
+  call write_datablock(id2,Ncol,Nk,col,un)
   do p = p0, maxpar
     do ppi = ppi0, maxpar
       hpi = ppi - ppi0
@@ -169,7 +190,7 @@ subroutine exciton2out
 !
 ! 3. Output of transition rates or damping widths and total widths
 !
-  quantity='internal transition rates'
+  quantity='internal transition rate'
   col(5) = 'lambdapiplus'
   col(6) = 'lambdanuplus'
   col(7) = 'lambdapinu'
@@ -178,7 +199,8 @@ subroutine exciton2out
     un(4+type) = 'sec^-1'
   enddo
   Ncol = 8
-  call write_datablock(quantity,Ncol,Nk,col,un)
+  call write_quantity(id2,quantity)
+  call write_datablock(id2,Ncol,Nk,col,un)
   do p = p0, maxpar
     do ppi = ppi0, maxpar
       hpi = ppi - ppi0
@@ -191,7 +213,7 @@ subroutine exciton2out
       enddo
     enddo
   enddo
-  quantity='damping widths'
+  quantity='damping width'
   col(5) = 'gammapiplus'
   col(6) = 'gammanuplus'
   col(7) = 'gammapinu'
@@ -199,7 +221,8 @@ subroutine exciton2out
   do type = 1,4
     un(4+type) = 'MeV'
   enddo
-  call write_datablock(quantity,Ncol,Nk,col,un)
+  call write_quantity(id2,quantity)
+  call write_datablock(id2,Ncol,Nk,col,un)
   do p = p0, maxpar
     do ppi = ppi0, maxpar
       hpi = ppi - ppi0
@@ -213,10 +236,11 @@ subroutine exciton2out
       enddo
     enddo
   enddo
-  quantity='total widths'
+  quantity='total width'
   col(5) = 'gammatot'
   Ncol = 5
-  call write_datablock(quantity,Ncol,Nk,col,un)
+  call write_quantity(id2,quantity)
+  call write_datablock(id2,Ncol,Nk,col,un)
   do p = p0, maxpar
     do ppi = ppi0, maxpar
       hpi = ppi - ppi0
@@ -233,10 +257,11 @@ subroutine exciton2out
 !
 ! 4. Output of lifetimes of exciton states
 !
-  quantity='lifetimes'
+  quantity='lifetime'
   col(5) = 'Strength'
   un(5) = 'sec'
-  call write_datablock(quantity,Ncol,Nk,col,un)
+  call write_quantity(id2,quantity)
+  call write_datablock(id2,Ncol,Nk,col,un)
   do p = p0, maxpar
     do ppi = ppi0, maxpar
       hpi = ppi - ppi0
